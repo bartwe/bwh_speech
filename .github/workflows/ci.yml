@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux GCC/Clang
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout bwh_speech
+        uses: actions/checkout@v5
+        with:
+          path: bwh_speech
+
+      - name: Checkout arpabet_h
+        uses: actions/checkout@v5
+        with:
+          repository: bartwe/arpabet_h
+          path: arpabet_h
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang zip
+
+      - name: Release gate
+        working-directory: bwh_speech
+        env:
+          ARPABET_H_DIR: ../arpabet_h
+        run: bash scripts/check-release.sh
+
+      - name: Source package
+        working-directory: bwh_speech
+        run: bash scripts/make-source-release.sh
+
+  windows:
+    name: Windows MSVC
+    runs-on: windows-2025
+
+    steps:
+      - name: Checkout bwh_speech
+        uses: actions/checkout@v5
+        with:
+          path: bwh_speech
+
+      - name: Checkout arpabet_h
+        uses: actions/checkout@v5
+        with:
+          repository: bartwe/arpabet_h
+          path: arpabet_h
+
+      - name: MSVC smoke gate
+        shell: cmd
+        working-directory: bwh_speech
+        env:
+          ARPABET_H_DIR: ..\arpabet_h
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS_PATH=%%i
+          call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat"
+          scripts\check-msvc.cmd
